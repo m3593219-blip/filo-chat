@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Filo — chat senza numero</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&display=swap');
+
+  :root{
+    --ink:#1B2430; --ink-2:#242F3E; --paper:#F4EFE6;
+    --thread:#E8A33D; --moss:#6B8F71; --mist:#9AA5B1; --danger:#C1666B;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{margin:0;background:var(--ink);color:var(--paper);font-family:'Inter',system-ui,sans-serif;overflow:hidden;}
+  #app{
+    height:100vh; height:100dvh; display:flex; flex-direction:column;
+    max-width:520px; margin:0 auto; position:relative;
+    background:radial-gradient(ellipse at 20% -10%, rgba(232,163,61,0.10), transparent 55%), var(--ink);
+  }
+
+  .screen{position:absolute; inset:0; display:none; flex-direction:column; background:var(--ink);}
+  .screen.active{display:flex;}
+
+  .knot{width:28px;height:28px;flex:0 0 auto;}
+
+  /* ---------- onboarding ---------- */
+  #screen-onboarding{align-items:center; justify-content:center; padding:32px 26px; text-align:center;}
+  #screen-onboarding .knot{width:44px;height:44px;margin-bottom:16px;}
+  #screen-onboarding h1{font-family:'Fraunces',serif;font-weight:600;font-size:1.7rem;margin:0 0 8px;}
+  #screen-onboarding p{color:var(--mist);font-size:0.88rem;line-height:1.55;max-width:300px;margin:0 0 24px;}
+
+  .field-input{
+    width:100%; max-width:280px; background:rgba(244,239,230,0.06); border:1px solid rgba(244,239,230,0.2);
+    color:var(--paper); border-radius:12px; padding:12px 14px; font-family:'Inter',sans-serif;
+    font-size:0.95rem; text-align:center; outline:none; margin-bottom:12px;
+  }
+  .field-input:focus{border-color:var(--thread);}
+  .btn-primary{
+    background:var(--thread); color:var(--ink); border:none; border-radius:999px; padding:12px 30px;
+    font-family:'Inter',sans-serif; font-weight:600; font-size:0.9rem; cursor:pointer;
+    transition:transform .12s, background .15s; width:100%; max-width:280px;
+  }
+  .btn-primary:hover{background:#f0b155;}
+  .btn-primary:disabled{background:rgba(244,239,230,0.14); color:var(--mist); cursor:default;}
+  .btn-primary:active:not(:disabled){transform:scale(0.98);}
+
+  /* ---------- contacts list ---------- */
+  #screen-contacts header{
+    flex:0 0 auto; padding:16px 18px 14px; border-bottom:1px solid rgba(244,239,230,0.08);
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+  }
+  .brand{display:flex;align-items:center;gap:10px;}
+  .brand h1{font-family:'Fraunces',serif;font-weight:600;font-size:1.35rem;margin:0;letter-spacing:0.01em;}
+  .brand .sub{font-size:0.72rem;color:var(--mist);margin-top:1px;}
+  #add-contact-btn{
+    background:var(--thread); color:var(--ink); border:none; width:36px; height:36px; border-radius:50%;
+    font-size:1.3rem; cursor:pointer; display:flex; align-items:center; justify-content:center;
+    transition:background .15s, transform .12s;
+  }
+  #add-contact-btn:hover{background:#f0b155;}
+  #add-contact-btn:active{transform:scale(0.92);}
+
+  #contacts-list{flex:1 1 auto; overflow-y:auto; padding:8px 10px;}
+  .contact-row{
+    display:flex; align-items:center; gap:12px; padding:13px 12px; border-radius:14px; cursor:pointer;
+    transition:background .15s;
+  }
+  .contact-row:hover{background:rgba(244,239,230,0.05);}
+  .contact-avatar{
+    width:42px;height:42px;border-radius:50%;background:var(--ink-2);border:1px solid rgba(232,163,61,0.35);
+    display:flex;align-items:center;justify-content:center;font-family:'Fraunces',serif;font-weight:600;
+    font-size:1.05rem;color:var(--thread);flex:0 0 auto;
+  }
+  .contact-name{font-size:0.95rem;font-weight:600;}
+  .contact-hint{font-size:0.74rem;color:var(--mist);margin-top:1px;}
+
+  #contacts-empty{margin:auto; text-align:center; color:var(--mist); padding:0 30px;}
+  #contacts-empty .knot{width:38px;height:38px;margin:0 auto 14px;opacity:0.6;}
+  #contacts-empty h2{font-family:'Fraunces',serif;font-weight:600;color:var(--paper);font-size:1.1rem;margin:0 0 6px;}
+  #contacts-empty p{font-size:0.85rem;margin:0;line-height:1.5;}
+
+  /* ---------- add contact ---------- */
+  #screen-add header, #screen-chat header{
+    flex:0 0 auto; padding:14px 16px; border-bottom:1px solid rgba(244,239,230,0.08);
+    display:flex; align-items:center; gap:10px;
+  }
+  .back-btn{
+    background:transparent;border:none;color:var(--paper);font-size:1.2rem;cursor:pointer;
+    width:32px;height:32px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;
+    border-radius:50%; transition:background .15s;
+  }
+  .back-btn:hover{background:rgba(244,239,230,0.08);}
+  #screen-add h1, #screen-chat h1{font-family:'Fraunces',serif;font-weight:600;font-size:1.15rem;margin:0;}
+
+  #add-body{flex:1 1 auto; overflow-y:auto; padding:24px 22px; display:flex; flex-direction:column; align-items:center; text-align:center;}
+  #add-body p.lead{color:var(--mist);font-size:0.85rem;line-height:1.5;max-width:300px;margin:0 0 20px;}
+  .choice-row{display:flex;flex-direction:column;gap:10px;width:100%;max-width:300px;margin-bottom:6px;}
+  .choice-btn{
+    background:rgba(244,239,230,0.05);border:1px solid rgba(244,239,230,0.18);color:var(--paper);
+    border-radius:14px;padding:14px 16px;font-family:'Inter',sans-serif;font-size:0.88rem;font-weight:600;
+    cursor:pointer;text-align:left;transition:border-color .15s, background .15s;
+  }
+  .choice-btn .d{display:block;font-weight:400;font-size:0.74rem;color:var(--mist);margin-top:3px;}
+  .choice-btn:hover{border-color:var(--thread); background:rgba(232,163,61,0.06);}
+  .form-msg{font-size:0.76rem; margin-bottom:10px; min-height:14px;}
+  .form-msg.err{color:var(--danger);}
+  .form-msg.ok{color:var(--moss);}
+
+  #share-panel{width:100%; max-width:300px; display:none; flex-direction:column; align-items:center; gap:10px; margin-top:6px;}
+  #share-panel.show{display:flex;}
+  .share-btn{
+    width:100%; background:rgba(244,239,230,0.06); border:1px solid rgba(244,239,230,0.18); color:var(--paper);
+    border-radius:12px; padding:11px 14px; font-family:'Inter',sans-serif; font-size:0.85rem; cursor:pointer;
+    transition:border-color .15s, background .15s;
+  }
+  .share-btn:hover{border-color:var(--thread); background:rgba(232,163,61,0.06);}
+  #share-code-box{
+    width:100%; background:rgba(244,239,230,0.06); border:1px solid rgba(244,239,230,0.18); color:var(--paper);
+    border-radius:12px; padding:10px 12px; font-size:0.8rem; text-align:center; word-break:break-all;
+  }
+
+  /* ---------- chat ---------- */
+  #thread-line{position:absolute;left:26px;top:70px;bottom:0;width:2px;background-image:linear-gradient(var(--mist) 40%, transparent 0%);background-position:left top;background-size:2px 10px;background-repeat:repeat-y;opacity:0.15;pointer-events:none;}
+  #messages{flex:1 1 auto;overflow-y:auto;padding:18px 16px 10px;display:flex;flex-direction:column;gap:2px;scroll-behavior:smooth;}
+  .day-sep{text-align:center;color:var(--mist);font-size:0.68rem;text-transform:uppercase;letter-spacing:0.08em;margin:14px 0 10px;}
+  .msg-row{display:flex;flex-direction:column;max-width:78%;margin-bottom:10px;animation:rise .25s ease;}
+  @keyframes rise{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;} }
+  .msg-row.mine{align-self:flex-end; align-items:flex-end;}
+  .msg-row.theirs{align-self:flex-start; align-items:flex-start;}
+  .sender{font-size:0.68rem;color:var(--thread);margin:0 4px 3px;font-weight:600;}
+  .bubble{padding:9px 13px;border-radius:16px;font-size:0.92rem;line-height:1.4;word-wrap:break-word;white-space:pre-wrap;}
+  .mine .bubble{background:var(--moss);color:#F4EFE6;border-bottom-right-radius:4px;}
+  .theirs .bubble{background:var(--paper);color:var(--ink);border-bottom-left-radius:4px;}
+  .time{font-size:0.62rem;color:var(--mist);margin:3px 5px 0;}
+  #empty-state{margin:auto;text-align:center;color:var(--mist);padding:0 30px;}
+  #empty-state .knot{width:38px;height:38px;margin:0 auto 14px;opacity:0.6;}
+  #empty-state h2{font-family:'Fraunces',serif;font-weight:600;color:var(--paper);font-size:1.15rem;margin:0 0 6px;}
+  #empty-state p{font-size:0.85rem; margin:0; line-height:1.5;}
+  #status-bar{flex:0 0 auto;font-size:0.68rem;color:var(--mist);padding:2px 18px;text-align:center;min-height:16px;}
+  #status-bar.err{color:var(--danger);}
+  #composer{
+    flex:0 0 auto;display:flex;align-items:flex-end;gap:8px;
+    padding:10px 14px calc(14px + env(safe-area-inset-bottom));
+    border-top:1px solid rgba(244,239,230,0.08);background:var(--ink-2);
+  }
+  #text-input{
+    flex:1;resize:none;max-height:110px;background:rgba(244,239,230,0.06);
+    border:1px solid rgba(244,239,230,0.14);color:var(--paper);border-radius:18px;
+    padding:10px 14px;font-family:'Inter',sans-serif;font-size:0.92rem;line-height:1.35;outline:none;
+  }
+  #text-input:focus{border-color:var(--thread);}
+  #text-input::placeholder{color:var(--mist);}
+  #send-btn{
+    flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:none;background:var(--thread);
+    color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;
+    transition:transform .12s, background .15s;
+  }
+  #send-btn:disabled{background:rgba(244,239,230,0.14); color:var(--mist); cursor:default;}
+  #send-btn:not(:disabled):hover{background:#f0b155;}
+  #send-btn:not(:disabled):active{transform:scale(0.92);}
+
+  #link-reveal{
+    position:absolute;top:64px;right:14px;left:14px;background:var(--ink-2);
+    border:1px solid rgba(232,163,61,0.4);border-radius:14px;padding:12px 14px;z-index:20;
+    display:none;box-shadow:0 10px 30px rgba(0,0,0,0.35);
+  }
+  #link-reveal.show{display:block;}
+  #link-reveal p{margin:0 0 8px;font-size:0.72rem;color:var(--mist);}
+  #link-reveal-row{display:flex;gap:6px;}
+  #link-text{
+    flex:1;background:rgba(244,239,230,0.06);border:1px solid rgba(244,239,230,0.18);color:var(--paper);
+    border-radius:8px;padding:8px 10px;font-size:0.8rem;font-family:'Inter',sans-serif;letter-spacing:0.02em;
+  }
+  #link-close{background:transparent;border:none;color:var(--mist);font-size:0.72rem;cursor:pointer;padding:8px 6px;}
+  #link-close:hover{color:var(--paper);}
+
+  #messages::-webkit-scrollbar{width:5px;}
+  #messages::-webkit-scrollbar-thumb{background:rgba(244,239,230,0.15); border-radius:10px;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ONBOARDING -->
+  <div class="screen" id="screen-onboarding">
+    <svg class="knot" viewBox="0 0 44 44" fill="none">
+      <circle cx="22" cy="22" r="20" stroke="#E8A33D" stroke-width="1.4" stroke-dasharray="3 4"/>
+      <circle cx="22" cy="22" r="5.5" fill="#E8A33D"/>
+    </svg>
+    <h1>Filo</h1>
+    <p id="onboarding-lead">Una chat privata per la famiglia, senza numero di telefono e senza account. Ogni persona avrà una conversazione tutta sua.</p>
+    <input class="field-input" id="my-name-input" type="text" placeholder="Il tuo nome" maxlength="24" autocomplete="off" />
+    <button class="btn-primary" id="onboarding-btn" disabled>Continua</button>
+  </div>
+
+  <!-- CONTACTS LIST -->
+  <div class="screen" id="screen-contacts">
+    <header>
+      <div class="brand">
+        <svg class="knot" viewBox="0 0 28 28" fill="none">
+          <circle cx="14" cy="14" r="12.5" stroke="#E8A33D" stroke-width="1.3" stroke-dasharray="2.5 3.5"/>
+          <circle cx="14" cy="14" r="3.5" fill="#E8A33D"/>
+        </svg>
+        <div>
+          <h1>Filo</h1>
+          <div class="sub" id="contacts-sub">le tue conversazioni</div>
+        </div>
+      </div>
+      <button id="add-contact-btn" aria-label="Nuovo contatto">+</button>
+    </header>
+    <div id="contacts-list"></div>
+  </div>
+
+  <!-- ADD CONTACT -->
+  <div class="screen" id="screen-add">
+    <header>
+      <button class="back-btn" id="add-back-btn">←</button>
+      <h1>Nuovo contatto</h1>
+    </header>
+    <div id="add-body">
+      <p class="lead">Dai un nome a questa persona, poi crea una conversazione nuova oppure inserisci il codice che ti ha dato.</p>
+      <input class="field-input" id="contact-name-input" type="text" placeholder="Nome del contatto" maxlength="24" autocomplete="off" />
+
+      <div class="choice-row" id="add-choice-row">
+        <button class="choice-btn" id="add-choice-create">
+          Crea una nuova conversazione
+          <span class="d">Genero un file da inviargli</span>
+        </button>
+        <button class="choice-btn" id="add-choice-join">
+          Ho un codice da lui/lei
+          <span class="d">Inserisco il codice che mi ha mandato</span>
+        </button>
+      </div>
+
+      <input class="field-input" id="contact-code-input" type="text" placeholder="Codice conversazione" autocomplete="off" style="display:none; max-width:300px;" />
+      <div class="form-msg" id="add-form-msg"></div>
+      <button class="btn-primary" id="add-confirm-btn" style="display:none; max-width:300px;">Conferma</button>
+
+      <div id="share-panel">
+        <div class="form-msg ok">Contatto aggiunto! Ora invitalo:</div>
+        <button class="share-btn" id="share-download-btn">Scarica file da inviargli</button>
+        <button class="share-btn" id="share-code-btn">Mostra codice da copiare</button>
+        <div id="share-code-box" style="display:none;"></div>
+        <button class="btn-primary" id="share-done-btn" style="margin-top:6px;">Fatto</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHAT -->
+  <div class="screen" id="screen-chat">
+    <header>
+      <button class="back-btn" id="chat-back-btn">←</button>
+      <h1 id="chat-title">Contatto</h1>
+      <div style="flex:1;"></div>
+      <button class="invite-btn" id="invite-btn" style="background:transparent;border:1px solid rgba(244,239,230,0.22);color:var(--paper);font-family:'Inter',sans-serif;font-size:0.68rem;padding:6px 10px;border-radius:999px;cursor:pointer;">Codice</button>
+    </header>
+    <div id="link-reveal">
+      <p>Codice di questa conversazione:</p>
+      <div id="link-reveal-row">
+        <input id="link-text" type="text" readonly />
+        <button id="link-close">Chiudi</button>
+      </div>
+    </div>
+    <div id="thread-line"></div>
+    <div id="messages">
+      <div id="empty-state">
+        <svg class="knot" viewBox="0 0 38 38" fill="none">
+          <circle cx="19" cy="19" r="17" stroke="#9AA5B1" stroke-width="1.2" stroke-dasharray="2.5 3.5"/>
+          <circle cx="19" cy="19" r="4" fill="#9AA5B1"/>
+        </svg>
+        <h2>Ancora nessun messaggio</h2>
+        <p>Scrivi la prima riga per far partire il filo del discorso.</p>
+      </div>
+    </div>
+    <div id="status-bar"></div>
+    <div id="composer">
+      <textarea id="text-input" rows="1" placeholder="Scrivi un messaggio…"></textarea>
+      <button id="send-btn" disabled aria-label="Invia">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12L20 4L13 20L11 13L4 12Z" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  // ---- valori "seme": quando generi un file per un nuovo contatto, questi
+  // vengono scritti qui dentro così chi lo apre trova già la conversazione pronta.
+  var SEED_BUCKET = "";
+  var SEED_NAME = "";
+
+  var ORIGINAL_HTML = "<!doctype html>\n" + document.documentElement.outerHTML;
+
+  var STORAGE_OK = (function(){
+    try{ localStorage.setItem('__filo_test__','1'); localStorage.removeItem('__filo_test__'); return true; }
+    catch(e){ return false; }
+  })();
+
+  // ---------------- elementi ----------------
+  var screens = {
+    onboarding: document.getElementById('screen-onboarding'),
+    contacts: document.getElementById('screen-contacts'),
+    add: document.getElementById('screen-add'),
+    chat: document.getElementById('screen-chat')
+  };
+  function showScreen(name){
+    Object.keys(screens).forEach(function(k){ screens[k].classList.toggle('active', k===name); });
+  }
+
+  var myNameInput = document.getElementById('my-name-input');
+  var onboardingBtn = document.getElementById('onboarding-btn');
+  var contactsList = document.getElementById('contacts-list');
+  var contactsSub = document.getElementById('contacts-sub');
+  var addContactBtn = document.getElementById('add-contact-btn');
+
+  var addBackBtn = document.getElementById('add-back-btn');
+  var contactNameInput = document.getElementById('contact-name-input');
+  var addChoiceRow = document.getElementById('add-choice-row');
+  var addChoiceCreate = document.getElementById('add-choice-create');
+  var addChoiceJoin = document.getElementById('add-choice-join');
+  var contactCodeInput = document.getElementById('contact-code-input');
+  var addFormMsg = document.getElementById('add-form-msg');
+  var addConfirmBtn = document.getElementById('add-confirm-btn');
+  var sharePanel = document.getElementById('share-panel');
+  var shareDownloadBtn = document.getElementById('share-download-btn');
+  var shareCodeBtn = document.getElementById('share-code-btn');
+  var shareCodeBox = document.getElementById('share-code-box');
+  var shareDoneBtn = document.getElementById('share-done-btn');
+
+  var chatBackBtn = document.getElementById('chat-back-btn');
+  var chatTitle = document.getElementById('chat-title');
+  var messagesEl = document.getElementById('messages');
+  var emptyState = document.getElementById('empty-state');
+  var textInput = document.getElementById('text-input');
+  var sendBtn = document.getElementById('send-btn');
+  var inviteBtn = document.getElementById('invite-btn');
+  var statusBar = document.getElementById('status-bar');
+  var linkReveal = document.getElementById('link-reveal');
+  var linkText = document.getElementById('link-text');
+  var linkClose = document.getElementById('link-close');
+
+  // ---------------- stato / storage ----------------
+  var identity = null;      // {username}
+  var contacts = [];        // [{id,name,bucket,createdAt}]
+  var activeContact = null; // contatto aperto in chat
+  var deviceId = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+  var pollTimer = null;
+  var cachedList = [];
+  var pendingNewContact = null; // in attesa di condivisione dopo creazione
+
+  function uid(){ return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+  function mid(){ return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+  function loadIdentity(){
+    if (!STORAGE_OK) return null;
+    try{
+      var raw = localStorage.getItem('filo_identity');
+      return raw ? JSON.parse(raw) : null;
+    }catch(e){ return null; }
+  }
+  function saveIdentity(){
+    if (!STORAGE_OK) return;
+    try{ localStorage.setItem('filo_identity', JSON.stringify(identity)); }catch(e){}
+  }
+  function loadContacts(){
+    if (!STORAGE_OK) return [];
+    try{
+      var raw = localStorage.getItem('filo_contacts');
+      return raw ? JSON.parse(raw) : [];
+    }catch(e){ return []; }
+  }
+  function saveContacts(){
+    if (!STORAGE_OK) return;
+    try{ localStorage.setItem('filo_contacts', JSON.stringify(contacts)); }catch(e){}
+  }
+
+  // ---------------- avvio ----------------
+  function boot(){
+    identity = loadIdentity();
+    contacts = loadContacts();
+
+    if (!identity){
+      showScreen('onboarding');
+      return;
+    }
+    seedIfNeeded();
+    showContactsList();
+  }
+
+  function seedIfNeeded(){
+    if (!SEED_BUCKET) return;
+    var already = contacts.some(function(c){ return c.bucket === SEED_BUCKET; });
+    if (already) return;
+    contacts.push({ id: uid(), name: SEED_NAME || 'Nuovo contatto', bucket: SEED_BUCKET, createdAt: Date.now() });
+    saveContacts();
+  }
+
+  myNameInput.addEventListener('input', function(){
+    onboardingBtn.disabled = myNameInput.value.trim().length === 0;
+  });
+  myNameInput.addEventListener('keydown', function(e){ if (e.key==='Enter' && !onboardingBtn.disabled) onboardingBtn.click(); });
+  onboardingBtn.addEventListener('click', function(){
+    var val = myNameInput.value.trim();
+    if (!val) return;
+    identity = { username: val.slice(0,24) };
+    saveIdentity();
+    seedIfNeeded();
+    showContactsList();
+  });
+
+  // ---------------- lista contatti ----------------
+  function showContactsList(){
+    contactsSub.textContent = identity ? ('ciao ' + identity.username) : 'le tue conversazioni';
+    renderContacts();
+    showScreen('contacts');
+  }
+
+  function renderContacts(){
+    contactsList.innerHTML = '';
+    if (contacts.length === 0){
+      var empty = document.createElement('div');
+      empty.id = 'contacts-empty';
+      empty.innerHTML =
+        '<svg class="knot" viewBox="0 0 38 38" fill="none">' +
+        '<circle cx="19" cy="19" r="17" stroke="#9AA5B1" stroke-width="1.2" stroke-dasharray="2.5 3.5"/>' +
+        '<circle cx="19" cy="19" r="4" fill="#9AA5B1"/></svg>' +
+        '<h2>Nessun contatto ancora</h2>' +
+        '<p>Tocca il "+" in alto per iniziare la prima conversazione.</p>';
+      contactsList.style.display='flex'; contactsList.style.alignItems='center'; contactsList.style.justifyContent='center'; contactsList.style.height='100%';
+      contactsList.appendChild(empty);
+      return;
+    }
+    contactsList.style.display='block'; contactsList.style.height='auto';
+    contacts.slice().sort(function(a,b){ return b.createdAt - a.createdAt; }).forEach(function(c){
+      var row = document.createElement('div');
+      row.className = 'contact-row';
+      var initial = (c.name || '?').trim().charAt(0).toUpperCase();
+      row.innerHTML =
+        '<div class="contact-avatar">' + initial + '</div>' +
+        '<div><div class="contact-name"></div><div class="contact-hint">Tocca per aprire la conversazione</div></div>';
+      row.querySelector('.contact-name').textContent = c.name;
+      row.addEventListener('click', function(){ openChat(c); });
+      contactsList.appendChild(row);
+    });
+  }
+
+  addContactBtn.addEventListener('click', function(){
+    contactNameInput.value = '';
+    contactCodeInput.value = '';
+    contactCodeInput.style.display = 'none';
+    addChoiceRow.style.display = 'flex';
+    addConfirmBtn.style.display = 'none';
+    sharePanel.classList.remove('show');
+    shareCodeBox.style.display = 'none';
+    addFormMsg.textContent = '';
+    addFormMsg.className = 'form-msg';
+    pendingNewContact = null;
+    showScreen('add');
+    contactNameInput.focus();
+  });
+  addBackBtn.addEventListener('click', showContactsList);
+
+  var addMode = null;
+  addChoiceCreate.addEventListener('click', function(){
+    addMode = 'create';
+    addChoiceRow.style.display = 'none';
+    contactCodeInput.style.display = 'none';
+    addConfirmBtn.style.display = 'block';
+    addConfirmBtn.textContent = 'Crea conversazione';
+  });
+  addChoiceJoin.addEventListener('click', function(){
+    addMode = 'join';
+    addChoiceRow.style.display = 'none';
+    contactCodeInput.style.display = 'block';
+    addConfirmBtn.style.display = 'block';
+    addConfirmBtn.textContent = 'Aggiungi contatto';
+    contactCodeInput.focus();
+  });
+
+  addConfirmBtn.addEventListener('click', async function(){
+    var name = contactNameInput.value.trim();
+    if (!name){ addFormMsg.textContent = 'Dai un nome al contatto.'; addFormMsg.className='form-msg err'; return; }
+    addConfirmBtn.disabled = true;
+
+    if (addMode === 'create'){
+      addFormMsg.textContent = 'Creo la conversazione…';
+      addFormMsg.className = 'form-msg';
+      try{
+        var bucket = await createBucket();
+        var contact = { id: uid(), name: name, bucket: bucket, createdAt: Date.now() };
+        contacts.push(contact);
+        saveContacts();
+        pendingNewContact = contact;
+        addFormMsg.textContent = '';
+        addChoiceRow.style.display = 'none';
+        addConfirmBtn.style.display = 'none';
+        contactNameInput.style.display = 'none';
+        sharePanel.classList.add('show');
+      }catch(e){
+        addFormMsg.textContent = 'Non riesco a creare la conversazione. Controlla la connessione e riprova.';
+        addFormMsg.className = 'form-msg err';
+      }
+      addConfirmBtn.disabled = false;
+      return;
+    }
+
+    if (addMode === 'join'){
+      var code = contactCodeInput.value.trim();
+      if (!code){ addFormMsg.textContent = 'Inserisci il codice.'; addFormMsg.className='form-msg err'; addConfirmBtn.disabled=false; return; }
+      addFormMsg.textContent = 'Verifico il codice…';
+      addFormMsg.className = 'form-msg';
+      try{
+        await fetchMessages(code);
+        var contact2 = { id: uid(), name: name, bucket: code, createdAt: Date.now() };
+        contacts.push(contact2);
+        saveContacts();
+        showContactsList();
+      }catch(e){
+        addFormMsg.textContent = 'Codice non valido o servizio non raggiungibile.';
+        addFormMsg.className = 'form-msg err';
+        addConfirmBtn.disabled = false;
+      }
+      return;
+    }
+  });
+
+  shareDownloadBtn.addEventListener('click', function(){
+    if (!pendingNewContact) return;
+    offerDownload(pendingNewContact.bucket, identity.username);
+  });
+  shareCodeBtn.addEventListener('click', function(){
+    if (!pendingNewContact) return;
+    shareCodeBox.textContent = pendingNewContact.bucket;
+    shareCodeBox.style.display = 'block';
+  });
+  shareDoneBtn.addEventListener('click', function(){
+    contactNameInput.style.display = 'block';
+    showContactsList();
+  });
+
+  // ---------------- kvdb helpers ----------------
+  async function createBucket(){
+    var res = await fetch('https://kvdb.io/', {
+      method: 'POST',
+      headers: {'Content-Type':'application/x-www-form-urlencoded'},
+      body: 'email=filo-app@example.com'
+    });
+    if (!res.ok) throw new Error('create failed');
+    var id = (await res.text()).trim();
+    if (!id) throw new Error('empty bucket id');
+    return id;
+  }
+  async function fetchMessages(bucketId){
+    var res = await fetch('https://kvdb.io/' + encodeURIComponent(bucketId) + '/messages', {method:'GET'});
+    if (res.status === 404) return [];
+    if (!res.ok) throw new Error('fetch failed: ' + res.status);
+    var text = await res.text();
+    if (!text) return [];
+    try{ return JSON.parse(text); }catch(e){ return []; }
+  }
+  async function saveMessages(bucketId, list){
+    var trimmed = list.slice(-60);
+    var res = await fetch('https://kvdb.io/' + encodeURIComponent(bucketId) + '/messages', {
+      method: 'POST',
+      headers: {'Content-Type':'text/plain'},
+      body: JSON.stringify(trimmed)
+    });
+    if (!res.ok) throw new Error('save failed: ' + res.status);
+    return trimmed;
+  }
+
+  // ---------------- generazione file da condividere ----------------
+  function offerDownload(bucketId, myUsername){
+    try{
+      var html = ORIGINAL_HTML
+        .replace(/var SEED_BUCKET = "[^"]*";/, 'var SEED_BUCKET = "' + bucketId + '";')
+        .replace(/var SEED_NAME = "[^"]*";/, 'var SEED_NAME = "' + myUsername.replace(/"/g,'') + '";');
+      var blob = new Blob([html], {type:'text/html'});
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'filo-' + bucketId.slice(0,6) + '.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    }catch(e){
+      addFormMsg.textContent = 'Non sono riuscito a generare il file, usa il codice qui sotto.';
+      addFormMsg.className = 'form-msg err';
+    }
+  }
+
+  // ---------------- chat ----------------
+  function openChat(contact){
+    activeContact = contact;
+    chatTitle.textContent = contact.name;
+    linkText.value = contact.bucket;
+    cachedList = [];
+    messagesEl.innerHTML = '';
+    messagesEl.appendChild(emptyState);
+    showScreen('chat');
+    startPolling();
+    textInput.focus();
+  }
+  chatBackBtn.addEventListener('click', function(){
+    stopPolling();
+    activeContact = null;
+    showContactsList();
+  });
+
+  inviteBtn.addEventListener('click', async function(){
+    if (!activeContact) return;
+    try{
+      if (navigator.clipboard && window.isSecureContext){
+        await navigator.clipboard.writeText(activeContact.bucket);
+        flashCopied();
+        return;
+      }
+    }catch(e){}
+    try{
+      linkReveal.classList.add('show');
+      linkText.focus(); linkText.select(); linkText.setSelectionRange(0, linkText.value.length);
+      var ok = document.execCommand('copy');
+      if (ok){ flashCopied(); linkReveal.classList.remove('show'); return; }
+    }catch(e){}
+    linkReveal.classList.add('show');
+    linkText.focus(); linkText.select();
+  });
+  linkClose.addEventListener('click', function(){ linkReveal.classList.remove('show'); });
+  function flashCopied(){
+    var orig = inviteBtn.textContent;
+    inviteBtn.textContent = 'Copiato ✓';
+    setTimeout(function(){ inviteBtn.textContent = orig; }, 1600);
+  }
+
+  function fmtTime(ts){ return new Date(ts).toLocaleTimeString('it-IT', {hour:'2-digit', minute:'2-digit'}); }
+  function fmtDay(ts){
+    var d = new Date(ts), today = new Date();
+    if (d.toDateString() === today.toDateString()) return 'Oggi';
+    return d.toLocaleDateString('it-IT', {day:'numeric', month:'long'});
+  }
+
+  function render(list){
+    if (list.length === 0){
+      messagesEl.innerHTML = '';
+      messagesEl.appendChild(emptyState);
+      return;
+    }
+    var atBottom = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 60;
+    messagesEl.innerHTML = '';
+    var lastDay = null, lastSender = null;
+    list.forEach(function(m){
+      var day = fmtDay(m.time);
+      if (day !== lastDay){
+        var sep = document.createElement('div');
+        sep.className = 'day-sep'; sep.textContent = day;
+        messagesEl.appendChild(sep); lastDay = day; lastSender = null;
+      }
+      var row = document.createElement('div');
+      var mine = m.sender === (identity && identity.username) && m.deviceId === deviceId;
+      row.className = 'msg-row ' + (mine ? 'mine' : 'theirs');
+      if (!mine && m.sender !== lastSender){
+        var s = document.createElement('div'); s.className='sender'; s.textContent=m.sender; row.appendChild(s);
+      }
+      var bubble = document.createElement('div'); bubble.className='bubble'; bubble.textContent=m.text; row.appendChild(bubble);
+      var time = document.createElement('div'); time.className='time'; time.textContent=fmtTime(m.time); row.appendChild(time);
+      messagesEl.appendChild(row);
+      lastSender = m.sender;
+    });
+    if (atBottom) messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  var failCount = 0;
+  async function refresh(){
+    if (!activeContact) return;
+    try{
+      var list = await fetchMessages(activeContact.bucket);
+      failCount = 0;
+      var idsNow = list.map(function(m){return m.id;}).join(',');
+      var idsCached = cachedList.map(function(m){return m.id;}).join(',');
+      if (idsNow !== idsCached){ cachedList = list; render(list); }
+      setStatus('', false);
+    }catch(e){
+      failCount++;
+      if (failCount >= 2) setStatus('Connessione al servizio non riuscita, riprovo…', true);
+    }
+  }
+  function startPolling(){ stopPolling(); refresh(); pollTimer = setInterval(refresh, 3000); }
+  function stopPolling(){ if (pollTimer){ clearInterval(pollTimer); pollTimer = null; } }
+
+  function setStatus(text, isErr){
+    statusBar.textContent = text || '';
+    statusBar.classList.toggle('err', !!isErr);
+  }
+
+  async function sendMessage(){
+    var text = textInput.value.trim();
+    if (!text || !activeContact || !identity) return;
+    sendBtn.disabled = true;
+    setStatus('Invio…', false);
+    try{
+      var list = await fetchMessages(activeContact.bucket);
+      list.push({ id: mid(), sender: identity.username, deviceId: deviceId, text: text, time: Date.now() });
+      var saved = await saveMessages(activeContact.bucket, list);
+      cachedList = saved;
+      render(saved);
+      textInput.value = ''; textInput.style.height = 'auto';
+      setStatus('', false);
+    }catch(e){
+      setStatus('Messaggio non inviato, controlla la connessione e riprova.', true);
+    }
+    textInput.focus();
+    sendBtn.disabled = textInput.value.trim().length === 0;
+  }
+
+  textInput.addEventListener('input', function(){
+    sendBtn.disabled = textInput.value.trim().length === 0;
+    textInput.style.height = 'auto';
+    textInput.style.height = Math.min(textInput.scrollHeight, 110) + 'px';
+  });
+  textInput.addEventListener('keydown', function(e){
+    if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); if (!sendBtn.disabled) sendMessage(); }
+  });
+  sendBtn.addEventListener('click', sendMessage);
+
+  boot();
+})();
+</script>
+</body>
+</html>
